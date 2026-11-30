@@ -6,6 +6,7 @@ GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.me
 const $ = id => document.getElementById(id);
 const reasons = ['Damaged', 'Shortage', 'Mispick', 'Overage', 'Defective', 'Other'];
 let controls = [];
+const extraItems = [];
 let invoice;
 let request = 0;
 
@@ -43,9 +44,10 @@ function update() {
   $('all').indeterminate = selected.length > 0 && selected.length < controls.length;
   $('summary').textContent = [
     `${selected.length} of ${controls.length} lines selected`,
-    incomplete ? `${incomplete} still need a reason` : ''
+    incomplete ? `${incomplete} still need a reason` : '',
+    extraItems.length ? `${extraItems.length} extra item${extraItems.length === 1 ? '' : 's'}` : ''
   ].filter(Boolean).join(' · ');
-  $('copy').disabled = $('excel').disabled = !selected.length || incomplete > 0;
+  $('copy').disabled = $('excel').disabled = (!selected.length && !extraItems.length) || incomplete > 0;
   $('copy').textContent = 'Copy selected items';
 }
 
@@ -104,50 +106,67 @@ function renderMispick(item) {
   cell.append(fieldset);
   const shipped = [];
 
-  function addEntry() {
-    const entry = document.createElement('div');
-    entry.className = 'mispick-entry';
-    function field(labelText, type) {
-      const label = document.createElement('label');
-      label.textContent = labelText;
-      const input = document.createElement('input');
-      input.type = type;
-      input.required = true;
-      label.append(input);
-      entry.append(label);
-      return input;
-    }
-    const code = field('Item sent code', 'text');
-    const name = field('Item sent name', 'text');
-    const quantity = field('Quantity received', 'number');
-    quantity.min = '1';
-    quantity.step = '1';
-    const value = {code, name, quantity};
-    if (shipped.length) {
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'button';
-      remove.textContent = 'Remove';
-      remove.addEventListener('click', () => {
-        shipped.splice(shipped.indexOf(value), 1);
-        entry.remove();
-        update();
-      });
-      entry.append(remove);
-    }
-    entries.append(entry);
-    shipped.push(value);
-    return code;
-  }
 
-  addEntry();
+  addItemEntry(entries, shipped, false);
   add.addEventListener('click', () => {
-    const code = addEntry();
+    const code = addItemEntry(entries, shipped, true);
     update();
     code.focus();
   });
   return {detail, fieldset, shipped};
 }
+
+function addItemEntry(entries, items, removable) {
+  const entry = document.createElement('div');
+  entry.className = 'mispick-entry';
+  function field(labelText, type) {
+    const label = document.createElement('label');
+    label.textContent = labelText;
+    const input = document.createElement('input');
+    input.type = type;
+    input.required = true;
+    label.append(input);
+    entry.append(label);
+    return input;
+  }
+  const code = field('Item sent code', 'text');
+  const name = field('Item sent name', 'text');
+  const quantity = field('Quantity received', 'number');
+  quantity.min = '1';
+  quantity.step = '1';
+  const value = {code, name, quantity};
+  if (removable) {
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'button';
+    remove.textContent = 'Remove';
+    remove.addEventListener('click', () => {
+      items.splice(items.indexOf(value), 1);
+      entry.remove();
+      update();
+    });
+    entry.append(remove);
+  }
+  entries.append(entry);
+  items.push(value);
+  return code;
+}
+
+
+function validateItems(items) {
+  for (const {code, name, quantity} of items) {
+    code.value = code.value.trim();
+    name.value = name.value.trim();
+    if (!code.reportValidity() || !name.reportValidity() || !quantity.reportValidity()) return false;
+  }
+  return true;
+}
+
+$('add-extra').addEventListener('click', () => {
+  const code = addItemEntry($('extra-entries'), extraItems, true);
+  update();
+  code.focus();
+});
 
 async function readFile(file) {
   if (!file) return;
@@ -156,6 +175,8 @@ async function readFile(file) {
   $('count').hidden = true;
   $('empty').hidden = false;
   $('rows').replaceChildren();
+  $('extra-entries').replaceChildren();
+  extraItems.length = 0;
   $('metadata').textContent = 'Select the product lines to include in your claim.';
   $('filename').textContent = file.name;
   $('choose').textContent = 'Choose another PDF';
@@ -223,6 +244,10 @@ $('all').addEventListener('change', event => {
 $('copy').addEventListener('click', async () => {
   const rows = controls.filter(row => row.check.checked).map(({item, qty, reason}) =>
     [invoice.number || '', item.code, item.name, item.quantity, qty.value, reason.value, $('tracking').value.trim()]);
+  if (!validateItems(extraItems)) return;
+  for (const {code, name, quantity} of extraItems) {
+    rows.push([invoice.number || '', code.value, name.value, 0, quantity.value, 'Mispick', $('tracking').value.trim()]);
+  }
   const heading = ['Invoice', 'Item No.', 'Description', 'Invoiced', 'Quantity affected', 'Reason', 'TRACKING'];
   try {
     await navigator.clipboard.writeText([heading, ...rows].map(row => row.join('\t')).join('\n'));
@@ -243,20 +268,16 @@ $('excel').addEventListener('click', async () => {
   }
   for (const row of selected) {
     if (!row.received.reportValidity() || !row.credit.reportValidity()) return;
-    if (row.reason.value !== 'Mispick') continue;
-    for (const {code, name, quantity} of row.shipped) {
-      code.value = code.value.trim();
-      name.value = name.value.trim();
-      if (!code.reportValidity() || !name.reportValidity() || !quantity.reportValidity()) return;
-    }
+    if (row.reason.value === 'Mispick' && !validateItems(row.shipped)) return;
   }
+  if (!validateItems(extraItems)) return;
   const [date, shippingCenter, customer] = fields.map(field => field.value);
   const invoiceNumber = invoice.number || $('filename').textContent.replace(/\.pdf$/i, '');
   const tracking = $('tracking').value.trim();
+  const header = [date, shippingCenter, customer, invoiceNumber];
   const rows = selected.flatMap(row => {
     const {item, received, credit, reason, shipped, qty} = row;
     const defaults = suggestedValues(row);
-    const header = [date, shippingCenter, customer, invoiceNumber];
     const invoiced = [...header, item.quantity,
       received.value === '' ? defaults.received : received.valueAsNumber,
       item.code, item.name, credit.value === '' ? defaults.credit : credit.valueAsNumber, reason.value, tracking];
@@ -266,6 +287,9 @@ $('excel').addEventListener('click', async () => {
       code.value, name.value, 0, reason.value, tracking
     ])];
   });
+  for (const {code, name, quantity} of extraItems) {
+    rows.push([...header, 0, quantity.valueAsNumber, code.value, name.value, 0, 'Mispick', tracking]);
+  }
   try {
     const bytes = await makeWorkbook(window.JSZip, rows);
     const url = URL.createObjectURL(new Blob([bytes], {type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));

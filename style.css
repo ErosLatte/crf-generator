@@ -55,3 +55,8 @@ table{min-width:980px}
 .mispick-entry{display:flex;flex-wrap:wrap;align-items:end;gap:10px;margin-bottom:10px}
 .mispick-entry label{display:grid;gap:4px;font-size:.875rem}
 .mispick-entry input{padding:7px 9px;border:1px solid #cbd3e2;border-radius:7px;color:#20293b;background:#fff;font:inherit}
+.extra-items{padding:16px 22px;border-top:1px solid #e8ecf4}
+.extra-items h3{margin:0;font-size:1rem}
+.extra-items p{margin:4px 0 12px;color:var(--muted);font-size:.9rem}
+.extra-items input{max-width:100%}
+.extra-items input[type=number]{width:8rem}
