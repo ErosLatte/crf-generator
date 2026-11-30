@@ -1,4 +1,4 @@
-export const headings = ['DATE', 'SHIPPING CENTER', 'CUST#', 'SINV#', 'Invoiced QTY', 'Received QTY', 'CODE', 'ITEM NAME', 'CREDIT($ AMOUNT)', 'REASON'];
+export const headings = ['DATE', 'SHIPPING CENTER', 'CUST#', 'SINV#', 'Invoiced QTY', 'Received QTY', 'CODE', 'ITEM NAME', 'CREDIT($ AMOUNT)', 'REASON', 'TRACKING'];
 
 const escape = value => String(value).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/[<>&]/g, char => ({'<':'&lt;', '>':'&gt;', '&':'&amp;'}[char]));
 const sheetNamespace = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -37,7 +37,7 @@ export async function makeWorkbook(Zip, rows) {
     }).join('');
     return `<row r="${index + 1}">${cells}</row>`;
   }).join('');
-  const widths = [14, 23, 16, 18, 16, 16, 18, 65, 23, 20];
+  const widths = [14, 23, 16, 18, 16, 16, 18, 65, 23, 20, 26];
   const columns = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('');
   zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${sheetNamespace}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${content}</sheetData></worksheet>`);
   return zip.generateAsync({type:'uint8array', compression:'DEFLATE'});

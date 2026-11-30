@@ -181,6 +181,7 @@ async function readFile(file) {
     $('invoice-date').value = year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '';
     $('shipping-center').value = '';
     $('customer').value = invoice.customer || '';
+    $('tracking').value = invoice.tracking;
     $('filehint').textContent = `${pdf.numPages} page${pdf.numPages === 1 ? '' : 's'}`;
     $('metadata').textContent = invoice.number || file.name;
     $('count').textContent = `${controls.length} product line${controls.length === 1 ? '' : 's'}`;
@@ -221,8 +222,8 @@ $('all').addEventListener('change', event => {
 });
 $('copy').addEventListener('click', async () => {
   const rows = controls.filter(row => row.check.checked).map(({item, qty, reason}) =>
-    [invoice.number || '', item.code, item.name, item.quantity, qty.value, reason.value]);
-  const heading = ['Invoice', 'Item No.', 'Description', 'Invoiced', 'Quantity affected', 'Reason'];
+    [invoice.number || '', item.code, item.name, item.quantity, qty.value, reason.value, $('tracking').value.trim()]);
+  const heading = ['Invoice', 'Item No.', 'Description', 'Invoiced', 'Quantity affected', 'Reason', 'TRACKING'];
   try {
     await navigator.clipboard.writeText([heading, ...rows].map(row => row.join('\t')).join('\n'));
     $('copy').textContent = 'Copied';
@@ -251,17 +252,18 @@ $('excel').addEventListener('click', async () => {
   }
   const [date, shippingCenter, customer] = fields.map(field => field.value);
   const invoiceNumber = invoice.number || $('filename').textContent.replace(/\.pdf$/i, '');
+  const tracking = $('tracking').value.trim();
   const rows = selected.flatMap(row => {
     const {item, received, credit, reason, shipped, qty} = row;
     const defaults = suggestedValues(row);
     const header = [date, shippingCenter, customer, invoiceNumber];
     const invoiced = [...header, item.quantity,
       received.value === '' ? defaults.received : received.valueAsNumber,
-      item.code, item.name, credit.value === '' ? defaults.credit : credit.valueAsNumber, reason.value];
+      item.code, item.name, credit.value === '' ? defaults.credit : credit.valueAsNumber, reason.value, tracking];
     if (reason.value !== 'Mispick') return [invoiced];
     return [invoiced, ...shipped.map(({code, name, quantity}) => [
       ...header, 0, quantity.value === '' ? Number(qty.value) : quantity.valueAsNumber,
-      code.value, name.value, 0, reason.value
+      code.value, name.value, 0, reason.value, tracking
     ])];
   });
   try {
