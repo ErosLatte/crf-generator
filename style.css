@@ -79,3 +79,18 @@ table{min-width:980px}
 .credit-totals dd{margin:2px 0 0;font-size:1.15rem;font-weight:700}
 .credit-totals .total dd{color:var(--indigo)}
 @media(max-width:660px){.credit-totals,.credit-totals:has(#card-summary:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.credit-totals div:nth-child(-n+2){border-bottom:1px solid #e8ecf4}#card-summary[hidden]+.total{grid-column:1/-1}}
+.rep-credit{all:unset;cursor:pointer}
+.rep-credit:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+.bonfire{width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);padding:12px;color:#ffeac2;background:#231714;border:2px solid #ad7243;border-radius:12px;color-scheme:dark}
+.bonfire::backdrop{background:#130d0de0}
+.bonfire button{color:inherit;background:#50302a;border:1px solid #ad7243;border-radius:6px;font:inherit;padding:6px 12px;cursor:pointer}
+.bonfire button:focus-visible{outline:2px solid #ffbd6b;outline-offset:2px}
+.bonfire-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px;font:600 .8rem monospace}
+.bonfire-stage{position:relative}
+.bonfire canvas{width:100%;display:block;image-rendering:pixelated;border-radius:6px}
+.bonfire-splash{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;padding:8px;text-align:center;background:#211512e8;border-radius:6px}
+.bonfire h2{font:bold clamp(1.6rem,5vw,2.65rem) Georgia,serif;color:#ffbd6b}
+.bonfire p{font:.9rem Georgia,serif}
+.bonfire-controls{display:flex;justify-content:center;gap:8px;margin-top:8px;touch-action:none}
+.bonfire-controls button{min-width:54px;user-select:none}
+.bonfire .bonfire-help{text-align:center;margin-top:8px;font:.75rem monospace}

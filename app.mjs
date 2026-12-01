@@ -36,7 +36,7 @@ function creditTotals(selected) {
   const merchandise = selected.reduce((total, row) => total + claimValues(row).creditCents, 0);
   const shipping = shippingControls.reduce((total, {include, amount}) =>
     total + (include.checked ? Math.round(Number(amount.value) * 100) : 0), 0);
-  const card = invoice?.cardFee && $('card-fee').checked ? Math.round(merchandise / 50) : 0;
+  const card = invoice?.cardFee && $('card-fee').checked ? Math.round((merchandise + shipping) / 50) : 0;
   return {merchandise, shipping, card, total: merchandise + shipping + card};
 }
 
@@ -75,7 +75,7 @@ function renderCharges() {
   $('card-fee').checked = Boolean(cardFee);
   $('card-fee-options').hidden = $('card-summary').hidden = !cardFee;
   $('card-note').textContent = cardFee
-    ? `Found ${cardFee.name} (${dollars(cardFee.totalCents)}) on the invoice. The fee credit is 2% of the merchandise credit.`
+    ? `Found ${cardFee.name} (${dollars(cardFee.totalCents)}) on the invoice. The fee credit is 2% of the merchandise, shipping, handling, and delivery surcharges being credited.`
     : '';
 }
 
@@ -372,7 +372,7 @@ $('excel').addEventListener('click', async () => {
   }
   if (invoice.cardFee && $('card-fee').checked) {
     const {card} = creditTotals(selected);
-    rows.push([...header, '', '', invoice.cardFee.code || '', invoice.cardFee.name, card / 100, '2% of merchandise credit', tracking]);
+    rows.push([...header, '', '', invoice.cardFee.code || '', invoice.cardFee.name, card / 100, '2% of credited subtotal', tracking]);
   }
   try {
     const bytes = await makeWorkbook(window.JSZip, rows);
