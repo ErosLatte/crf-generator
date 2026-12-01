@@ -79,9 +79,3 @@ table{min-width:980px}
 .credit-totals dd{margin:2px 0 0;font-size:1.15rem;font-weight:700}
 .credit-totals .total dd{color:var(--indigo)}
 @media(max-width:660px){.credit-totals,.credit-totals:has(#card-summary:not([hidden])){grid-template-columns:repeat(2,minmax(0,1fr))}.credit-totals div:nth-child(-n+2){border-bottom:1px solid #e8ecf4}#card-summary[hidden]+.total{grid-column:1/-1}}
-.page-heading{display:flex;justify-content:space-between;align-items:flex-start;gap:16px 24px;margin-bottom:26px}
-.page-heading .intro{margin-bottom:0}
-.team-counter{display:grid;min-width:10.25rem;gap:1px;padding:9px 14px;background:white;border:1px solid var(--border);border-radius:10px;font-size:.85rem;color:var(--muted)}
-.team-counter strong{color:var(--indigo);font-size:1.45rem;font-variant-numeric:tabular-nums;line-height:1.25}
-.team-counter small:empty{display:none}
-@media(max-width:600px){.page-heading{flex-wrap:wrap}}

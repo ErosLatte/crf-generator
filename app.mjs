@@ -1,7 +1,6 @@
 import {getDocument, GlobalWorkerOptions} from './vendor/pdf.min.mjs';
 import {parseInvoice} from './parser.mjs';
 import {makeWorkbook} from './workbook.mjs';
-import {recordExport} from './team-counter.mjs';
 
 GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
@@ -382,7 +381,6 @@ $('excel').addEventListener('click', async () => {
     link.href = url;
     link.download = `CRF_${customer}_${invoiceNumber}.xlsx`.replace(/[\/:*?"<>|]/g, '_');
     link.click();
-    void recordExport(rows);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     status();
   } catch {
