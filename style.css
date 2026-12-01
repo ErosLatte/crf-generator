@@ -112,6 +112,9 @@ table{min-width:980px}
 
 .upload-actions{display:flex;align-items:center;gap:8px}
 .how-to-dialog{width:min(560px,calc(100% - 24px))}
+.how-to-heading{align-items:flex-start}
+.how-to-heading h2{align-self:center}
+.how-to-heading form{flex:none;margin:0;margin-inline-start:auto}
 .how-to-dialog h3{font-size:.95rem;margin:16px 0 6px}
 .how-to-dialog ol{margin:0;padding-inline-start:1.5rem;font-size:.9rem}
 .how-to-dialog li+li{margin-top:6px}
