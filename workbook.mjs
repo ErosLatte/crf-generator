@@ -25,7 +25,7 @@ export async function makeWorkbook(Zip, rows) {
     <fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>
     <borders count="1"><border/></borders>
     <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-    <cellXfs count="4"><xf xfId="0"/><xf xfId="0" numFmtId="14" applyNumberFormat="1"/><xf xfId="0" numFmtId="7" applyNumberFormat="1"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs>
+    <cellXfs count="5"><xf xfId="0"/><xf xfId="0" numFmtId="14" applyNumberFormat="1"/><xf xfId="0" numFmtId="7" applyNumberFormat="1"/><xf xfId="0" fontId="1" applyFont="1"/><xf xfId="0" fontId="1" numFmtId="7" applyFont="1" applyNumberFormat="1"/></cellXfs>
     <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
   </styleSheet>`);
   const content = [headings, ...rows].map((row, index) => {
@@ -37,8 +37,12 @@ export async function makeWorkbook(Zip, rows) {
     }).join('');
     return `<row r="${index + 1}">${cells}</row>`;
   }).join('');
+  const lastLine = rows.length + 1;
+  const totalRow = lastLine + 1;
+  const totalCents = rows.reduce((total, row) => total + Math.round(row[8] * 100), 0);
+  const total = `<row r="${totalRow}"><c r="H${totalRow}" s="3" t="inlineStr"><is><t>TOTAL CREDIT</t></is></c><c r="I${totalRow}" s="4"><f>ROUND(SUM(I2:I${lastLine}),2)</f><v>${totalCents / 100}</v></c></row>`;
   const widths = [14, 23, 16, 18, 16, 16, 18, 65, 23, 20, 26];
   const columns = widths.map((width, index) => `<col min="${index + 1}" max="${index + 1}" width="${width}" customWidth="1"/>`).join('');
-  zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${sheetNamespace}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${content}</sheetData></worksheet>`);
+  zip.file('xl/worksheets/sheet1.xml', `<worksheet xmlns="${sheetNamespace}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${columns}</cols><sheetData>${content}${total}</sheetData></worksheet>`);
   return zip.generateAsync({type:'uint8array', compression:'DEFLATE'});
 }

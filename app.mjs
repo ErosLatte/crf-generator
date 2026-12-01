@@ -1,11 +1,16 @@
 import {getDocument, GlobalWorkerOptions} from './vendor/pdf.min.mjs';
 import {parseInvoice} from './parser.mjs';
 import {makeWorkbook} from './workbook.mjs';
+import {recordExport} from './team-counter.mjs';
 
 GlobalWorkerOptions.workerSrc = new URL('./vendor/pdf.worker.min.mjs', import.meta.url).href;
 const $ = id => document.getElementById(id);
 const reasons = ['Damaged', 'Shortage', 'Mispick', 'Overage', 'Defective', 'Other'];
+const creditReasons = ['Shortage', 'Mispick', 'Damaged', 'Defective'];
+const money = new Intl.NumberFormat('en-US', {style: 'currency', currency: 'USD'});
+const dollars = cents => money.format(cents / 100);
 let controls = [];
+let shippingControls = [];
 const extraItems = [];
 let invoice;
 let request = 0;
@@ -15,14 +20,64 @@ function status(message = '') {
   $('status').hidden = !message;
 }
 
-function suggestedValues({item, qty, reason}) {
+function claimValues({item, qty, reason, received, credit}) {
   const affected = Number(qty.value);
   const missing = ['Shortage', 'Mispick'].includes(reason.value);
-  const creditReasons = ['Shortage', 'Mispick', 'Damaged', 'Defective'];
-  return {
-    received: missing ? item.quantity - affected : item.quantity + (reason.value === 'Overage' ? affected : 0),
-    credit: creditReasons.includes(reason.value) ? Math.round(item.totalCents * affected / item.quantity) / 100 : 0
-  };
+  const creditApplies = creditReasons.includes(reason.value);
+  const suggestedReceived = missing ? item.quantity - affected : item.quantity + (reason.value === 'Overage' ? affected : 0);
+  const receivedQuantity = Number.isFinite(received.valueAsNumber) ? received.valueAsNumber : suggestedReceived;
+  const creditedQuantity = missing ? Math.max(0, item.quantity - receivedQuantity) : affected;
+  const suggestedCreditCents = creditApplies
+    ? Math.round(item.totalCents * creditedQuantity / item.quantity) : 0;
+  const creditCents = Number.isFinite(credit.valueAsNumber) ? Math.round(credit.valueAsNumber * 100) : suggestedCreditCents;
+  return {missing, creditApplies, creditedQuantity, suggestedReceived, receivedQuantity, suggestedCreditCents, creditCents};
+}
+
+function creditTotals(selected) {
+  const merchandise = selected.reduce((total, row) => total + claimValues(row).creditCents, 0);
+  const shipping = shippingControls.reduce((total, {include, amount}) =>
+    total + (include.checked ? Math.round(Number(amount.value) * 100) : 0), 0);
+  const card = invoice?.cardFee && $('card-fee').checked ? Math.round(merchandise / 50) : 0;
+  return {merchandise, shipping, card, total: merchandise + shipping + card};
+}
+
+function renderCharges() {
+  $('shipping-charges').replaceChildren();
+  $('shipping-note').textContent = invoice.shipping.length
+    ? 'Shipping and handling are selected automatically when every item is fully credited. You can also select or adjust them manually.'
+    : 'No shipping or handling charges found on this invoice.';
+  shippingControls = invoice.shipping.map(charge => {
+    const row = document.createElement('div');
+    row.className = 'charge-row';
+    const label = document.createElement('label');
+    label.className = 'charge-choice';
+    const include = document.createElement('input');
+    include.type = 'checkbox';
+    label.append(include, charge.name);
+    const billed = document.createElement('small');
+    billed.textContent = `Billed ${dollars(charge.totalCents)}`;
+    label.append(billed);
+    const amount = document.createElement('input');
+    amount.type = 'number';
+    amount.min = '0';
+    amount.max = (charge.totalCents / 100).toFixed(2);
+    amount.step = '0.01';
+    amount.required = true;
+    amount.value = amount.max;
+    amount.setAttribute('aria-label', `Credit for ${charge.name}`);
+    row.append(label, amount);
+    const control = {charge, include, amount, manuallySet: false};
+    include.addEventListener('input', () => { control.manuallySet = true; });
+    row.addEventListener('input', update);
+    $('shipping-charges').append(row);
+    return control;
+  });
+  const {cardFee} = invoice;
+  $('card-fee').checked = Boolean(cardFee);
+  $('card-fee-options').hidden = $('card-summary').hidden = !cardFee;
+  $('card-note').textContent = cardFee
+    ? `Found ${cardFee.name} (${dollars(cardFee.totalCents)}) on the invoice. The fee credit is 2% of the merchandise credit.`
+    : '';
 }
 
 function update() {
@@ -32,13 +87,15 @@ function update() {
     const {tr, check, qty, reason, received, credit} = row;
     row.detail.hidden = !check.checked || reason.value !== 'Mispick';
     row.fieldset.disabled = row.detail.hidden;
-    row.shipped[0].quantity.placeholder = row.shipped.length === 1 ? qty.value : '';
-    row.shipped[0].quantity.required = row.shipped.length > 1;
     tr.classList.toggle('selected', check.checked);
     qty.disabled = reason.disabled = received.disabled = credit.disabled = !check.checked;
-    const defaults = suggestedValues(row);
-    received.placeholder = String(defaults.received);
-    credit.placeholder = defaults.credit.toFixed(2);
+    const values = claimValues(row);
+    received.max = values.missing ? String(row.item.quantity) : '';
+    received.placeholder = String(values.suggestedReceived);
+    credit.placeholder = (values.suggestedCreditCents / 100).toFixed(2);
+    const defaultShipped = row.shipped.length === 1 && values.creditedQuantity > 0;
+    row.shipped[0].quantity.placeholder = defaultShipped ? String(values.creditedQuantity) : '';
+    row.shipped[0].quantity.required = !defaultShipped;
   }
   $('all').checked = controls.length > 0 && selected.length === controls.length;
   $('all').indeterminate = selected.length > 0 && selected.length < controls.length;
@@ -47,7 +104,24 @@ function update() {
     incomplete ? `${incomplete} still need a reason` : '',
     extraItems.length ? `${extraItems.length} extra item${extraItems.length === 1 ? '' : 's'}` : ''
   ].filter(Boolean).join(' · ');
-  $('copy').disabled = $('excel').disabled = (!selected.length && !extraItems.length) || incomplete > 0;
+  const fullMerchandiseCredit = !incomplete && controls.length > 0 && selected.length === controls.length &&
+    selected.every(row => {
+      const values = claimValues(row);
+      return row.received.validity.valid && row.credit.validity.valid &&
+        (values.creditApplies || values.creditCents > 0) &&
+        values.creditedQuantity >= row.item.quantity && values.creditCents >= row.item.totalCents;
+    });
+  for (const {include, amount, manuallySet} of shippingControls) {
+    if (!manuallySet) include.checked = fullMerchandiseCredit;
+    amount.disabled = !include.checked;
+  }
+  const totals = creditTotals(selected);
+  $('merchandise-total').textContent = dollars(totals.merchandise);
+  $('shipping-total').textContent = dollars(totals.shipping);
+  $('card-credit').textContent = $('card-total').textContent = dollars(totals.card);
+  $('credit-total').textContent = dollars(totals.total);
+  $('copy').disabled = (!selected.length && !extraItems.length) || incomplete > 0;
+  $('excel').disabled = incomplete > 0 || (!selected.length && !extraItems.length && !totals.shipping);
   $('copy').textContent = 'Copy selected items';
 }
 
@@ -83,7 +157,7 @@ function renderRow(item) {
   };
   const received = numericInput('Received quantity', '1');
   const credit = numericInput('Credit amount', '0.01');
-  tr.addEventListener('change', update);
+  tr.addEventListener('input', update);
   return {tr, check, qty, reason, received, credit, item, ...renderMispick(item)};
 }
 
@@ -105,7 +179,6 @@ function renderMispick(item) {
   fieldset.append(legend, entries, add);
   cell.append(fieldset);
   const shipped = [];
-
 
   addItemEntry(entries, shipped, false);
   add.addEventListener('click', () => {
@@ -152,7 +225,6 @@ function addItemEntry(entries, items, removable) {
   return code;
 }
 
-
 function validateItems(items) {
   for (const {code, name, quantity} of items) {
     code.value = code.value.trim();
@@ -175,6 +247,8 @@ async function readFile(file) {
   $('count').hidden = true;
   $('empty').hidden = false;
   $('rows').replaceChildren();
+  controls = [];
+  shippingControls = [];
   $('extra-entries').replaceChildren();
   extraItems.length = 0;
   $('metadata').textContent = 'Select the product lines to include in your claim.';
@@ -196,8 +270,9 @@ async function readFile(file) {
     }
     if (current !== request) return;
     invoice = parseInvoice(pages);
-    if (!invoice.items.length) throw new Error('No product lines found. Try an original Universal sales invoice PDF with selectable text.');
+    if (!invoice.items.length && !invoice.shipping.length) throw new Error('No invoice lines found. Try an original Universal sales invoice PDF with selectable text.');
     controls = invoice.items.map(renderRow);
+    renderCharges();
     const [month, day, year] = invoice.date?.split('/') ?? [];
     $('invoice-date').value = year ? `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}` : '';
     $('shipping-center').value = '';
@@ -214,7 +289,7 @@ async function readFile(file) {
     if (current !== request) return;
     $('filehint').textContent = 'Choose a PDF to try again';
     $('empty').querySelector('p').textContent = 'Upload an invoice to see its items.';
-    status(!task || error.message.startsWith('No product lines') ? error.message : 'Could not open this PDF. Check that it opens and is unlocked, then try again.');
+    status(!task || error.message.startsWith('No invoice lines') ? error.message : 'Could not open this PDF. Check that it opens and is unlocked, then try again.');
   } finally {
     await task?.destroy().catch(() => {});
   }
@@ -241,6 +316,7 @@ $('all').addEventListener('change', event => {
   controls.forEach(row => { row.check.checked = event.target.checked; });
   update();
 });
+$('card-fee').addEventListener('change', update);
 $('copy').addEventListener('click', async () => {
   const rows = controls.filter(row => row.check.checked).map(({item, qty, reason}) =>
     [invoice.number || '', item.code, item.name, item.quantity, qty.value, reason.value, $('tracking').value.trim()]);
@@ -271,24 +347,33 @@ $('excel').addEventListener('click', async () => {
     if (row.reason.value === 'Mispick' && !validateItems(row.shipped)) return;
   }
   if (!validateItems(extraItems)) return;
+  for (const {include, amount} of shippingControls) {
+    if (include.checked && !amount.reportValidity()) return;
+  }
   const [date, shippingCenter, customer] = fields.map(field => field.value);
   const invoiceNumber = invoice.number || $('filename').textContent.replace(/\.pdf$/i, '');
   const tracking = $('tracking').value.trim();
   const header = [date, shippingCenter, customer, invoiceNumber];
   const rows = selected.flatMap(row => {
-    const {item, received, credit, reason, shipped, qty} = row;
-    const defaults = suggestedValues(row);
-    const invoiced = [...header, item.quantity,
-      received.value === '' ? defaults.received : received.valueAsNumber,
-      item.code, item.name, credit.value === '' ? defaults.credit : credit.valueAsNumber, reason.value, tracking];
+    const {item, reason, shipped} = row;
+    const values = claimValues(row);
+    const invoiced = [...header, item.quantity, values.receivedQuantity,
+      item.code, item.name, values.creditCents / 100, reason.value, tracking];
     if (reason.value !== 'Mispick') return [invoiced];
     return [invoiced, ...shipped.map(({code, name, quantity}) => [
-      ...header, 0, quantity.value === '' ? Number(qty.value) : quantity.valueAsNumber,
+      ...header, 0, quantity.value === '' ? values.creditedQuantity : quantity.valueAsNumber,
       code.value, name.value, 0, reason.value, tracking
     ])];
   });
   for (const {code, name, quantity} of extraItems) {
     rows.push([...header, 0, quantity.valueAsNumber, code.value, name.value, 0, 'Mispick', tracking]);
+  }
+  for (const {charge, include, amount} of shippingControls) {
+    if (include.checked) rows.push([...header, '', '', charge.code || '', charge.name, amount.valueAsNumber, 'Shipping & handling credit', tracking]);
+  }
+  if (invoice.cardFee && $('card-fee').checked) {
+    const {card} = creditTotals(selected);
+    rows.push([...header, '', '', invoice.cardFee.code || '', invoice.cardFee.name, card / 100, '2% of merchandise credit', tracking]);
   }
   try {
     const bytes = await makeWorkbook(window.JSZip, rows);
@@ -297,6 +382,7 @@ $('excel').addEventListener('click', async () => {
     link.href = url;
     link.download = `CRF_${customer}_${invoiceNumber}.xlsx`.replace(/[\/:*?"<>|]/g, '_');
     link.click();
+    void recordExport(rows);
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     status();
   } catch {
