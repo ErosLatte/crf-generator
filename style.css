@@ -99,9 +99,9 @@ table{min-width:980px}
 .progress-button{display:inline-flex;align-items:center;gap:8px;white-space:nowrap;padding:7px 10px;border:1px solid var(--border);border-radius:8px;background:#fff;color:var(--muted);font-family:inherit;font-size:.85rem;font-weight:600;line-height:1.4;cursor:pointer}
 .progress-button span{padding:1px 6px;border-radius:5px;background:#eeecff;color:var(--indigo);font-variant-numeric:tabular-nums}
 .progress-button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
-.progress-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);padding:22px;border:1px solid var(--border);border-radius:14px;background:#fff;color:inherit;box-shadow:0 18px 56px #17213c35}
-.progress-dialog::backdrop{background:#17213c80}
-.progress-dialog-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
+.progress-dialog,.how-to-dialog{width:min(420px,calc(100% - 24px));max-height:calc(100% - 24px);padding:22px;border:1px solid var(--border);border-radius:14px;background:#fff;color:inherit;box-shadow:0 18px 56px #17213c35}
+.progress-dialog::backdrop,.how-to-dialog::backdrop{background:#17213c80}
+.progress-dialog-heading,.how-to-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}
 .progress-dialog h3{font-size:.9rem;margin:18px 0 6px}
 .progress-dialog p,.progress-dialog li span{font-size:.875rem;color:var(--muted)}
 .progress-dialog ul{padding:0;margin:0;list-style:none}
@@ -109,3 +109,10 @@ table{min-width:980px}
 .progress-dialog li:last-child{border-bottom:0}
 .title-unlocked{position:fixed;z-index:10;bottom:18px;right:18px;max-width:calc(100% - 36px);padding:10px 14px;border-radius:9px;background:#25204c;color:#fff;box-shadow:0 8px 24px #17213c30;font-size:.875rem;font-weight:600;pointer-events:none}
 .title-unlocked:empty{padding:0;box-shadow:none}
+
+.upload-actions{display:flex;align-items:center;gap:8px}
+.how-to-dialog{width:min(560px,calc(100% - 24px))}
+.how-to-dialog h3{font-size:.95rem;margin:16px 0 6px}
+.how-to-dialog ol{margin:0;padding-inline-start:1.5rem;font-size:.9rem}
+.how-to-dialog li+li{margin-top:6px}
+@media(max-width:540px){.upload-actions{width:100%}.upload-actions .button{width:auto}.upload-actions .primary{flex:1}}

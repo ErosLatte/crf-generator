@@ -24,7 +24,10 @@
   <section class="upload" id="drop" aria-label="Invoice upload">
     <span class="upload-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 16V4m-4 4 4-4 4 4M5 15v5h14v-5"/></svg></span>
     <div class="file-info"><h2 id="filename">Drop your invoice here</h2><p id="filehint">Sales invoice PDF</p></div>
-    <label class="button primary" for="file"><span id="choose">Choose PDF</span><input id="file" type="file" accept=".pdf,application/pdf"></label>
+    <div class="upload-actions">
+      <button class="button" id="how-to-button" type="button" aria-haspopup="dialog">How to</button>
+      <label class="button primary" for="file"><span id="choose">Choose PDF</span><input id="file" type="file" accept=".pdf,application/pdf"></label>
+    </div>
   </section>
   <p id="status" role="status" hidden></p>
   <section class="review" aria-labelledby="line-title">
@@ -70,6 +73,26 @@
     <p>Created by <button type="button" class="rep-credit" id="rep-72">Rep 72</button></p>
   </footer>
 </main>
+<dialog class="how-to-dialog" id="how-to" aria-labelledby="how-to-title">
+  <div class="how-to-heading">
+    <h2 id="how-to-title">How to create a CRF</h2>
+    <form method="dialog"><button class="button" type="submit" autofocus>Close</button></form>
+  </div>
+  <h3>Save the invoice from Business Central</h3>
+  <ol>
+    <li>In Business Central, search for <strong>Posted Sales Invoices</strong>. Find the <strong>SINV number</strong> and open the invoice.</li>
+    <li>Choose <strong>Print/Send</strong>, then <strong>Print</strong>.</li>
+    <li>Click <strong>Print</strong> at the bottom of the Business Central popup.</li>
+    <li>In the print window, select <strong>Save as PDF</strong> under <strong>Printer</strong> or <strong>Destination</strong>. Click <strong>Save</strong>. You can keep the suggested filename.</li>
+  </ol>
+  <h3>Create the CRF</h3>
+  <ol>
+    <li>Drop the PDF into the generator or click <strong>Choose PDF</strong>.</li>
+    <li>Enter the shipping center and verify the customer and tracking information.</li>
+    <li>Check the affected items, enter the quantities, and choose a reason. Add anything that arrived in error using <strong>Add extra item</strong>.</li>
+    <li>Review the credits and any applicable charges, then click <strong>Download Excel</strong>.</li>
+  </ol>
+</dialog>
 <dialog class="progress-dialog" id="personal-progress" aria-labelledby="personal-progress-title">
   <div class="progress-dialog-heading">
     <h2 id="personal-progress-title">My CRFs</h2>
@@ -82,6 +105,10 @@
 </dialog>
 <p class="title-unlocked" id="title-unlocked" role="status"></p>
 <script type="module">
+  document.getElementById('how-to-button').addEventListener('click', () => {
+    document.getElementById('how-to').showModal();
+  });
+
   const credit = document.getElementById('rep-72');
   credit.addEventListener('click', async () => {
     const {openGame} = await import('./booster-bonfire.mjs');
